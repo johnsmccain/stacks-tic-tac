@@ -2,6 +2,7 @@
 
 import { useStacks } from "@/hooks/use-stacks";
 import { abbreviateAddress } from "@/lib/stx-utils";
+import PlayerStatsComponent from "./player-stats";
 import Link from "next/link";
 
 export function Navbar() {
@@ -24,20 +25,23 @@ export function Navbar() {
 
       <div className="flex items-center gap-2">
         {userData ? (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="rounded-lg bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-            >
-              {abbreviateAddress(userData.profile.stxAddress.testnet)}
-            </button>
-            <button
-              type="button"
-              onClick={disconnectWallet}
-              className="rounded-lg bg-red-500 px-4 py-2 text-sm font-medium text-white hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
-            >
-              Disconnect
-            </button>
+          <div className="flex items-center gap-4">
+            {/* <PlayerStatsComponent playerAddress={userData.profile.stxAddress.testnet} /> */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="rounded-lg bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+              >
+                {abbreviateAddress(userData.profile.stxAddress.testnet)}
+              </button>
+              <button
+                type="button"
+                onClick={disconnectWallet}
+                className="rounded-lg bg-red-500 px-4 py-2 text-sm font-medium text-white hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
+              >
+                Disconnect
+              </button>
+            </div>
           </div>
         ) : (
           <button

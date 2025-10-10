@@ -14,27 +14,35 @@ function createGame(
   user: string
 ) {
   return simnet.callPublicFn(
-    "tic-tac-toe",
+    "tic-tac-toe-v2",
     "create-game",
     [Cl.uint(betAmount), Cl.uint(moveIndex), Cl.uint(move)],
     user
   );
 }
 
+function getPlayerStats(player: string) {
+  return simnet.callReadOnlyFn(
+    "tic-tac-toe-v2",
+    "get-player-stats",
+    [Cl.principal(player)],
+    player
+  );
+}
+
 // Helper function to join a game with the given move index and move on behalf of the `user` address
 function joinGame(moveIndex: number, move: number, user: string) {
   return simnet.callPublicFn(
-    "tic-tac-toe",
+    "tic-tac-toe-v2",
     "join-game",
     [Cl.uint(0), Cl.uint(moveIndex), Cl.uint(move)],
     user
   );
 }
 
-// Helper function to play a move with the given move index and move on behalf of the `user` address
 function play(moveIndex: number, move: number, user: string) {
   return simnet.callPublicFn(
-    "tic-tac-toe",
+    "tic-tac-toe-v2",
     "play",
     [Cl.uint(0), Cl.uint(moveIndex), Cl.uint(move)],
     user
@@ -113,7 +121,7 @@ describe("Tic Tac Toe Tests", () => {
     expect(result).toBeOk(Cl.uint(0));
     expect(events.length).toBe(2); // print_event and stx_transfer_event
 
-    const gameData = simnet.getMapEntry("tic-tac-toe", "games", Cl.uint(0));
+    const gameData = simnet.getMapEntry("tic-tac-toe-v2", "games", Cl.uint(0));
     expect(gameData).toBeSome(
       Cl.tuple({
         "player-one": Cl.principal(alice),
@@ -147,7 +155,7 @@ describe("Tic Tac Toe Tests", () => {
     expect(result).toBeOk(Cl.uint(0));
     expect(events.length).toBe(2); // print_event and stx_transfer_event
 
-    const gameData = simnet.getMapEntry("tic-tac-toe", "games", Cl.uint(0));
+    const gameData = simnet.getMapEntry("tic-tac-toe-v2", "games", Cl.uint(0));
     expect(gameData).toBeSome(
       Cl.tuple({
         "player-one": Cl.principal(alice),
@@ -166,6 +174,42 @@ describe("Tic Tac Toe Tests", () => {
           Cl.uint(1),
         ]),
         winner: Cl.some(Cl.principal(bob)),
+      })
+    );
+  });
+
+  it("tracks player stats correctly", () => {
+    const aliceInitialStats = getPlayerStats(alice);
+    expect(aliceInitialStats.result).toStrictEqual(
+      Cl.tuple({
+        wins: Cl.uint(0),
+        losses: Cl.uint(0),
+        "total-games": Cl.uint(0),
+      })
+    );
+
+    createGame(100, 0, 1, alice);
+    joinGame(3, 2, bob);
+    play(1, 1, alice);
+    play(4, 2, bob);
+    play(2, 1, alice);
+
+    const aliceStats = getPlayerStats(alice);
+    const bobStats = getPlayerStats(bob);
+
+    expect(aliceStats.result).toStrictEqual(
+      Cl.tuple({
+        wins: Cl.uint(1),
+        losses: Cl.uint(0),
+        "total-games": Cl.uint(1),
+      })
+    );
+
+    expect(bobStats.result).toStrictEqual(
+      Cl.tuple({
+        wins: Cl.uint(0),
+        losses: Cl.uint(1),
+        "total-games": Cl.uint(1),
       })
     );
   });

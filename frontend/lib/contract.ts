@@ -5,14 +5,15 @@ import {
   fetchCallReadOnlyFunction,
   ListCV,
   OptionalCV,
+  principalCV,
   PrincipalCV,
   TupleCV,
   uintCV,
   UIntCV,
 } from "@stacks/transactions";
 
-const CONTRACT_ADDRESS = "ST3P49R8XXQWG69S66MZASYPTTGNDKK0WW32RRJDN";
-const CONTRACT_NAME = "tic-tac-toe";
+const CONTRACT_ADDRESS = "ST3EM8DK4VR8QWETR4C7TVNGCA98JGKYQZYN7WMMJ";
+const CONTRACT_NAME = "tic-tac-toe-v2";
 
 type GameCV = {
   "player-one": PrincipalCV;
@@ -31,6 +32,12 @@ export type Game = {
   "bet-amount": number;
   board: number[];
   winner: string | null;
+};
+
+export type PlayerStats = {
+  wins: number;
+  losses: number;
+  "total-games": number;
 };
 
 export enum Move {
@@ -145,4 +152,21 @@ export async function play(gameId: number, moveIndex: number, move: Move) {
   };
 
   return txOptions;
+}
+
+export async function getPlayerStats(playerAddress: string): Promise<PlayerStats> {
+  const statsCV = await fetchCallReadOnlyFunction({
+    contractAddress: CONTRACT_ADDRESS,
+    contractName: CONTRACT_NAME,
+    functionName: "get-player-stats",
+    functionArgs: [principalCV(playerAddress)],
+    senderAddress: CONTRACT_ADDRESS,
+    network: STACKS_TESTNET,
+  }) as TupleCV;
+
+  return {
+    wins: parseInt(statsCV.value.wins.value.toString()),
+    losses: parseInt(statsCV.value.losses.value.toString()),
+    "total-games": parseInt(statsCV.value["total-games"].value.toString()),
+  };
 }
