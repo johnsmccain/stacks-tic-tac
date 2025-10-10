@@ -4,14 +4,18 @@ import { GameBoard } from "@/components/game-board";
 import { useStacks } from "@/hooks/use-stacks";
 import { EMPTY_BOARD, Move } from "@/lib/contract";
 import { formatStx, parseStx } from "@/lib/stx-utils";
-import { useState } from "react";
+import { useContractEvents } from "@/hooks/use-contract-events";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 export default function CreateGame() {
-  const { stxBalance, userData, connectWallet, handleCreateGame } = useStacks();
+  const { stxBalance, userData, txStatus, connectWallet, handleCreateGame } = useStacks();
+  const events = useContractEvents();
+  const router = useRouter();
 
   const [betAmount, setBetAmount] = useState(0);
-  // When creating a new game, the initial board is entirely empty
   const [board, setBoard] = useState(EMPTY_BOARD);
+  const [isCreating, setIsCreating] = useState(false);
 
   function onCellClick(index: number) {
     // Update the board to be the empty board + the move played by the user
@@ -21,13 +25,30 @@ export default function CreateGame() {
     setBoard(tempBoard);
   }
 
+  const moveIndex = board.findIndex((cell) => cell !== Move.EMPTY);
+  const hasValidMove = moveIndex !== -1;
+  const hasValidBet = betAmount > 0;
+  const canCreateGame = hasValidMove && hasValidBet && !txStatus;
+
   async function onCreateGame() {
-    // Find the moveIndex (i.e. the cell) where the user played their move
-    const moveIndex = board.findIndex((cell) => cell !== Move.EMPTY);
     const move = Move.X;
-    // Trigger the onchain transaction popup
+    setIsCreating(true);
     await handleCreateGame(parseStx(betAmount), moveIndex, move);
   }
+
+  // Listen for create-game events and navigate to the new game
+  useEffect(() => {
+    if (!isCreating || !userData) return;
+    
+    const createEvents = events.filter(event => 
+      event.contract_log?.value?.action === "create-game" &&
+      event.contract_log?.value?.data?.["player-one"] === userData.profile.stxAddress.testnet
+    );
+    
+    if (createEvents.length > 0) {
+      router.push('/'); // Navigate back to home to see the new game
+    }
+  }, [events, isCreating, userData, router]);
 
   return (
     <section className="flex flex-col items-center py-20">
@@ -67,13 +88,20 @@ export default function CreateGame() {
           </div>
         </div>
 
+        {txStatus && (
+          <div className="p-3 bg-blue-900 border border-blue-700 rounded text-center">
+            {txStatus}
+          </div>
+        )}
+
         {userData ? (
           <button
             type="button"
-            className="bg-blue-500 text-white px-4 py-2 rounded"
+            className="bg-blue-500 text-white px-4 py-2 rounded disabled:opacity-50"
             onClick={onCreateGame}
+            disabled={!canCreateGame}
           >
-            Create Game
+            {txStatus ? "Processing..." : "Create Game"}
           </button>
         ) : (
           <button

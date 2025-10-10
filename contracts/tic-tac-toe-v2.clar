@@ -8,6 +8,16 @@
 ;; The Game ID to use for the next game
 (define-data-var latest-game-id uint u0)
 
+;; Player statistics tracking - stores win/loss records and total games played for each player
+(define-map player-stats
+    principal ;; Player address
+    {
+        wins: uint,        ;; Number of games won
+        losses: uint,      ;; Number of games lost
+        total-games: uint  ;; Total number of games played
+    }
+)
+
 (define-map games 
     uint ;; Key (Game ID)
     { ;; Value (Game Tuple)
@@ -132,7 +142,15 @@
     (asserts! (validate-move original-board move-index move) (err ERR_INVALID_MOVE))
 
     ;; if the game has been won, transfer the (bet amount * 2 = both players bets) STX to the winner
-    (if is-now-winner (try! (as-contract (stx-transfer? (* u2 (get bet-amount game-data)) tx-sender player-turn))) false)
+    ;; and update both players' statistics
+    (if is-now-winner 
+        (begin
+            (try! (as-contract (stx-transfer? (* u2 (get bet-amount game-data)) tx-sender player-turn)))
+            ;; Update win/loss stats for both players
+            (update-player-stats (get player-one game-data) (get player-two game-data) player-turn)
+        )
+        false
+    )
 
     ;; Update the games map with the new game data
     (map-set games game-id game-data)
@@ -149,6 +167,37 @@
 
 (define-read-only (get-latest-game-id)
     (var-get latest-game-id)
+)
+
+;; Get player statistics - returns wins, losses, and total games played
+;; Returns default values of 0 for new players who haven't played any games
+(define-read-only (get-player-stats (player principal))
+    (default-to { wins: u0, losses: u0, total-games: u0 } (map-get? player-stats player))
+)
+
+;; Update player statistics when a game ends
+;; Increments winner's wins and loser's losses, increments total games for both players
+(define-private (update-player-stats (player-one principal) (player-two (optional principal)) (winner principal))
+    (let (
+        (p2 (unwrap! player-two false))
+        (p1-stats (get-player-stats player-one))
+        (p2-stats (get-player-stats p2))
+    )
+    ;; Check who won and update stats accordingly
+    (if (is-eq winner player-one)
+        ;; Player one won: increment their wins, increment player two's losses
+        (begin
+            (map-set player-stats player-one { wins: (+ (get wins p1-stats) u1), losses: (get losses p1-stats), total-games: (+ (get total-games p1-stats) u1) })
+            (map-set player-stats p2 { wins: (get wins p2-stats), losses: (+ (get losses p2-stats) u1), total-games: (+ (get total-games p2-stats) u1) })
+        )
+        ;; Player two won: increment their wins, increment player one's losses
+        (begin
+            (map-set player-stats player-one { wins: (get wins p1-stats), losses: (+ (get losses p1-stats) u1), total-games: (+ (get total-games p1-stats) u1) })
+            (map-set player-stats p2 { wins: (+ (get wins p2-stats) u1), losses: (get losses p2-stats), total-games: (+ (get total-games p2-stats) u1) })
+        )
+    )
+    true
+    )
 )
 
 (define-private (validate-move (board (list 9 uint)) (move-index uint) (move uint))
